@@ -50,39 +50,64 @@ if [[ ! -d "$APP_SOURCE" ]]; then
   exit 1
 fi
 
-command -v macdeployqt >/dev/null 2>&1 || {
-  echo "macdeployqt not found. Install Qt tools or add them to PATH." >&2
-  exit 1
+# Deploy from the same Qt the app was built against. Using whatever
+# macdeployqt/qtpaths happens to be first on PATH (e.g. Homebrew's) mixes Qt
+# patch releases inside the bundle, and Qt plugins refuse to load against a
+# QtGui from a different patch release ("Could not load the Qt platform plugin
+# "cocoa" even though it was found").
+resolve_qt_root() {
+  local qt6_dir
+  qt6_dir="$(sed -n 's/^Qt6_DIR:[A-Z]*=//p' "$BUILD_DIR/CMakeCache.txt" 2>/dev/null | head -n 1)"
+  if [[ -n "$qt6_dir" && -d "$qt6_dir" ]]; then
+    (cd "$qt6_dir/../../.." && pwd -P)
+    return
+  fi
+
+  local default_version qt_candidate
+  IFS= read -r default_version < "$ROOT_DIR/qt-default-version.txt"
+  for qt_candidate in \
+    "${HOME:+$HOME/Qt/$default_version/macos}" \
+    "/opt/Qt/$default_version/macos" \
+    "/usr/local/Qt/$default_version/macos"; do
+    if [[ -n "$qt_candidate" && -x "$qt_candidate/bin/macdeployqt" ]]; then
+      echo "$qt_candidate"
+      return
+    fi
+  done
 }
+
+QT_ROOT="${QT_ROOT:-"$(resolve_qt_root)"}"
+MACDEPLOYQT="$QT_ROOT/bin/macdeployqt"
+QT_PLUGIN_ROOT="$QT_ROOT/plugins"
+if [[ -z "$QT_ROOT" || ! -x "$MACDEPLOYQT" || ! -d "$QT_PLUGIN_ROOT" ]]; then
+  echo "Qt used for the build was not found (QT_ROOT=${QT_ROOT:-<unset>})." >&2
+  echo "Set QT_ROOT to the Qt prefix (e.g. ~/Qt/6.11.3/macos) and retry." >&2
+  exit 1
+fi
+echo "Deploying Qt from $QT_ROOT"
 
 rm -rf "$STAGE_DIR"
 mkdir -p "$STAGE_DIR"
 cp -R "$APP_SOURCE" "$APP_PATH"
 find "$APP_PATH" -name "_CodeSignature" -type d -prune -exec rm -rf {} +
 
-macdeployqt "$APP_PATH" -verbose=1 -no-plugins -no-codesign
+"$MACDEPLOYQT" "$APP_PATH" -verbose=1 -no-plugins -no-codesign
 find "$APP_PATH" -name "_CodeSignature" -type d -prune -exec rm -rf {} +
 
-qt_plugin_dir() {
-  if command -v qtpaths >/dev/null 2>&1; then
-    qtpaths --plugin-dir
-    return
-  fi
-  if command -v qtpaths6 >/dev/null 2>&1; then
-    qtpaths6 --plugin-dir
-    return
-  fi
-  echo "/opt/homebrew/share/qt/plugins"
+# Prints the QtCore version a Mach-O file was linked against (or, for QtCore
+# itself, its own version).
+qtcore_version_of() {
+  otool -L "$1" | awk '/QtCore\.framework\/Versions\/A\/QtCore .*current version/{ v = $NF; sub(/\)$/, "", v); print v; exit }'
 }
 
-copy_plugin_if_present() {
+copy_required_plugin() {
   local relative_path="$1"
-  local plugin_root="$2"
-  local source="$plugin_root/$relative_path"
+  local source="$QT_PLUGIN_ROOT/$relative_path"
   local destination="$APP_PATH/Contents/PlugIns/$relative_path"
 
   if [[ ! -f "$source" ]]; then
-    return
+    echo "Required Qt plugin not found: $source" >&2
+    exit 1
   fi
 
   mkdir -p "$(dirname "$destination")"
@@ -91,16 +116,30 @@ copy_plugin_if_present() {
 }
 
 deploy_required_qt_plugins() {
-  local plugin_root
-  plugin_root="$(qt_plugin_dir)"
+  copy_required_plugin "platforms/libqcocoa.dylib"
+  copy_required_plugin "styles/libqmacstyle.dylib"
+  copy_required_plugin "imageformats/libqgif.dylib"
+  copy_required_plugin "imageformats/libqicns.dylib"
+  copy_required_plugin "imageformats/libqico.dylib"
+  copy_required_plugin "imageformats/libqjpeg.dylib"
+  copy_required_plugin "imageformats/libqwebp.dylib"
+}
 
-  copy_plugin_if_present "platforms/libqcocoa.dylib" "$plugin_root"
-  copy_plugin_if_present "styles/libqmacstyle.dylib" "$plugin_root"
-  copy_plugin_if_present "imageformats/libqgif.dylib" "$plugin_root"
-  copy_plugin_if_present "imageformats/libqicns.dylib" "$plugin_root"
-  copy_plugin_if_present "imageformats/libqico.dylib" "$plugin_root"
-  copy_plugin_if_present "imageformats/libqjpeg.dylib" "$plugin_root"
-  copy_plugin_if_present "imageformats/libqwebp.dylib" "$plugin_root"
+verify_plugin_qt_versions() {
+  local qtcore="$FRAMEWORKS_DIR/QtCore.framework/Versions/A/QtCore"
+  local expected plugin actual
+  expected="$(qtcore_version_of "$qtcore")"
+  if [[ -z "$expected" ]]; then
+    echo "Could not determine the bundled QtCore version: $qtcore" >&2
+    exit 1
+  fi
+  while IFS= read -r plugin; do
+    actual="$(qtcore_version_of "$plugin")"
+    if [[ "$actual" != "$expected" ]]; then
+      echo "Qt version mismatch: $plugin links QtCore ${actual:-?}, bundle has $expected" >&2
+      exit 1
+    fi
+  done < <(find "$APP_PATH/Contents/PlugIns" -name "*.dylib" -type f -print)
 }
 
 # macdeployqt (against Homebrew's modular Qt) leaves absolute /opt/homebrew
@@ -234,6 +273,7 @@ sign_bundle_dirs() {
 }
 
 deploy_required_qt_plugins
+verify_plugin_qt_versions
 fix_homebrew_references
 normalize_rpaths
 verify_no_homebrew_references
