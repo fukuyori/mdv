@@ -17,7 +17,7 @@
 #   DIST_DIR    Output directory        (default: <repo>/dist)
 #   MAINTAINER  .deb Maintainer field   (default: fukuyori <fukuyori.n@gmail.com>)
 #   NO_BUILD=1  Skip building even if the binary is missing (fail instead)
-#   QT_ROOT     Qt prefix (default: Qt 6.11.2 under ~/Qt or /opt/Qt)
+#   QT_ROOT     Qt prefix (default: Qt 6.11.3 under ~/Qt or /opt/Qt)
 #
 set -euo pipefail
 

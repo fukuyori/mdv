@@ -140,7 +140,7 @@ GitHub 形式のアラートは、引用ブロックの先頭行へ `NOTE`、`TI
 - C++17対応コンパイラ
 - Widgets、WebEngine、WebChannel、Networkを含むQt 6.10.3以降
 
-現行リリースはQt 6.11.2でビルド・テストしています。Qt Online
+現行リリースはQt 6.11.3でビルド・テストしています。Qt Online
 Installerを使う場合は、使用するコンパイラに合うDesktopキットとQt
 WebEngine、Qt WebChannelを選択してください。追加のQt依存モジュールは
 インストーラーが解決します。ビルド・配布スクリプトは共通の
@@ -160,7 +160,7 @@ Installerで取得したQtで手動上書きせず、ユーザーディレクト
 Qtを並行導入して`QT_ROOT`で選択します。OS管理のQtは、ディストリビューションが
 新バージョンを正式提供した時点で通常のOS更新として更新します。
 
-ビルドスクリプトは既定で`$HOME/Qt/6.11.2/gcc_64`を選択し、次に
+ビルドスクリプトは既定で`$HOME/Qt/6.11.3/gcc_64`を選択し、次に
 `/opt/Qt`、`/usr/local/Qt`下の同じキットを探します。見つからない場合は、
 古いシステムQtを黙って使わずエラーにします。Releaseビルドとテスト手順は
 次の通りです。
@@ -175,7 +175,7 @@ build-qt6112/mdv --version
 
 実行ファイルは`build-qt6112/mdv`に作成されます。`QT_ROOT`にはバージョンの
 親ディレクトリではなく、`bin/qt-cmake`を含むQtキットディレクトリを
-指定してください。6.11.2の既定値を上書きする場合だけ指定します。
+指定してください。6.11.3の既定値を上書きする場合だけ指定します。
 例えば、分離導入したQt 6.10.3を使う場合は次の通りです。
 
 ```sh
@@ -199,15 +199,15 @@ QT_ROOT=/opt/Qt/6.10.3/gcc_64 scripts/linux_build_release.sh
 ```sh
 cmake -S . -B build \
   -DCMAKE_BUILD_TYPE=Debug \
-  -DCMAKE_PREFIX_PATH=/home/user/Qt/6.11.2/gcc_64
+  -DCMAKE_PREFIX_PATH=/home/user/Qt/6.11.3/gcc_64
 cmake --build build --parallel
 ctest --test-dir build --output-on-failure
 ```
 
 ### macOS
 
-Qt Online InstallerでQt 6.11.2を`$HOME/Qt`下へ導入します。Releaseビルド
-スクリプトは既定で`$HOME/Qt/6.11.2/macos`を選択します。
+Qt Online InstallerでQt 6.11.3を`$HOME/Qt`下へ導入します。Releaseビルド
+スクリプトは既定で`$HOME/Qt/6.11.3/macos`を選択します。
 
 ```sh
 scripts/macos_build_release.sh
@@ -255,7 +255,7 @@ PowerShell の構文チェックも行います。
 ### Windows
 
 Qt 6.10.3以降と、MSVCまたはMinGWの64 bit Desktopキットを導入します。
-PowerShell用スクリプトは既定で`C:\Qt\6.11.2`下のキットを選択します。
+PowerShell用スクリプトは既定で`C:\Qt\6.11.3`下のキットを選択します。
 
 ```powershell
 .\scripts\build-windows.ps1

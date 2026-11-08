@@ -6,7 +6,7 @@
 #   BUILD_DIR   Output build directory (default: <repo>/build-release)
 #   CONFIG      CMake build type       (default: Release)
 #   CMAKE_BIN   cmake executable       (default: selected Qt's bin/qt-cmake)
-#   QT_ROOT     Qt 6.10.3+ prefix (default: Qt 6.11.2 under ~/Qt or /opt/Qt)
+#   QT_ROOT     Qt 6.10.3+ prefix (default: Qt 6.11.3 under ~/Qt or /opt/Qt)
 #   JOBS        Parallel build jobs    (default: all available cores)
 #
 set -euo pipefail

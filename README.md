@@ -146,7 +146,7 @@ full model.
 - A C++17 compiler
 - Qt 6.10.3 or newer with Widgets, WebEngine, WebChannel, and Network
 
-The current release is built and tested with Qt 6.11.2. When using the Qt
+The current release is built and tested with Qt 6.11.3. When using the Qt
 Online Installer, install the Desktop kit for the compiler you intend to use
 and include Qt WebEngine and Qt WebChannel. The installer resolves their
 additional Qt dependencies. Build and packaging scripts read the shared
@@ -168,7 +168,7 @@ install a project-specific Qt under your user directory and select it with
 `QT_ROOT`. Upgrade the system Qt only when the distribution provides the new
 version through its normal package updates.
 
-The build script uses `$HOME/Qt/6.11.2/gcc_64` by default, followed by the
+The build script uses `$HOME/Qt/6.11.3/gcc_64` by default, followed by the
 same kit under `/opt/Qt` or `/usr/local/Qt`. It fails instead of silently using
 an older system Qt when none of these paths exists. Build and test a Release
 binary with:
@@ -183,7 +183,7 @@ build-qt6112/mdv --version
 
 The resulting executable is `build-qt6112/mdv`. `QT_ROOT` must be the Qt kit
 directory containing `bin/qt-cmake`, not the parent version directory. Set it
-only to override the 6.11.2 default, for example to use a separately installed
+only to override the 6.11.3 default, for example to use a separately installed
 Qt 6.10.3:
 
 ```sh
@@ -207,15 +207,15 @@ For a manual CMake build or a non-Release configuration, use:
 ```sh
 cmake -S . -B build \
   -DCMAKE_BUILD_TYPE=Debug \
-  -DCMAKE_PREFIX_PATH=/home/user/Qt/6.11.2/gcc_64
+  -DCMAKE_PREFIX_PATH=/home/user/Qt/6.11.3/gcc_64
 cmake --build build --parallel
 ctest --test-dir build --output-on-failure
 ```
 
 ### macOS
 
-Install Qt 6.11.2 with the Qt Online Installer under `$HOME/Qt`. The release
-script selects `$HOME/Qt/6.11.2/macos` by default:
+Install Qt 6.11.3 with the Qt Online Installer under `$HOME/Qt`. The release
+script selects `$HOME/Qt/6.11.3/macos` by default:
 
 ```sh
 scripts/macos_build_release.sh
@@ -263,7 +263,7 @@ PowerShell parse check for the scripts.
 ### Windows
 
 Install Qt 6.10.3 or newer and either its MSVC or MinGW 64-bit Desktop kit.
-The script selects a kit under `C:\Qt\6.11.2` by default:
+The script selects a kit under `C:\Qt\6.11.3` by default:
 
 ```powershell
 .\scripts\build-windows.ps1
