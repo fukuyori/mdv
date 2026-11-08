@@ -134,7 +134,7 @@ chmod 755 "$PKG_SCRIPTS/postinstall"
 # is already installed, which must not happen once preinstall has removed it.
 pkgbuild --analyze --root "$PKG_ROOT" "$PKG_COMPONENT_PLIST" >/dev/null
 /usr/libexec/PlistBuddy \
-  -c "Set :0:BundleIsRelocatable false" \
+  -c "Add :0:BundleIsRelocatable bool false" \
   -c "Set :0:BundleIsVersionChecked false" \
   "$PKG_COMPONENT_PLIST" >/dev/null
 
