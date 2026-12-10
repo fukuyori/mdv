@@ -86,9 +86,31 @@ function Find-QtPrefix {
         }
     }
 
+    # Keep the project's default first, then try installed Qt 6 versions in
+    # descending numeric order. Read the minimum from CMake to keep it in sync.
+    $cmakeLists = Get-Content (Join-Path (Resolve-RootDir) "CMakeLists.txt") -Raw
+    if ($cmakeLists -notmatch 'set\(MDV_MIN_QT_VERSION\s+(\d+\.\d+\.\d+)\)') {
+        throw "Could not read MDV_MIN_QT_VERSION from CMakeLists.txt."
+    }
+    $minimumQtVersion = [version]$Matches[1]
     $defaultQtRoot = "C:\Qt\$script:DefaultQtVersion"
-    if (Test-Path $defaultQtRoot) {
-        $qtKits = Get-ChildItem $defaultQtRoot -Directory -ErrorAction SilentlyContinue |
+    $qtRoots = @($defaultQtRoot)
+    if (Test-Path "C:\Qt") {
+        $qtRoots += Get-ChildItem "C:\Qt" -Directory -ErrorAction SilentlyContinue |
+            Where-Object {
+                $_.Name -match '^6\.\d+\.\d+$' -and
+                [version]$_.Name -ge $minimumQtVersion -and
+                $_.Name -ne $script:DefaultQtVersion
+            } |
+            Sort-Object { [version]$_.Name } -Descending |
+            ForEach-Object { $_.FullName }
+    }
+
+    foreach ($qtRoot in $qtRoots) {
+        if (-not (Test-Path $qtRoot)) {
+            continue;
+        }
+        $qtKits = Get-ChildItem $qtRoot -Directory -ErrorAction SilentlyContinue |
             Where-Object {
                 $_.Name -match "^(msvc|mingw).+_64$" -and
                 (Test-Path (Join-Path $_.FullName "bin\windeployqt.exe"))
@@ -97,11 +119,14 @@ function Find-QtPrefix {
 
         $kit = $qtKits | Select-Object -First 1
         if ($kit) {
+            if ($qtRoot -ne $defaultQtRoot) {
+                Write-Warning "Default Qt $script:DefaultQtVersion was not found with a usable 64-bit Desktop kit. Using Qt $(Split-Path -Leaf $qtRoot): $($kit.FullName)"
+            }
             return $kit.FullName
         }
     }
 
-    throw "Default Qt $script:DefaultQtVersion was not found. Install it under C:\Qt, pass -QtDir, or set QT_DIR."
+    throw "No usable Qt 6 Desktop kit (minimum $minimumQtVersion) was found under C:\Qt. Install Qt $script:DefaultQtVersion, pass -QtDir, or set QT_DIR."
 }
 
 function Find-VisualStudioVcVars {

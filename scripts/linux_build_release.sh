@@ -27,32 +27,16 @@ if [[ "$(uname -s)" != "Linux" ]]; then
   exit 1
 fi
 
-if [[ -z "${QT_ROOT:-}" ]]; then
-  qt_candidates=()
-  if [[ -n "${HOME:-}" ]]; then
-    qt_candidates+=( "$HOME/Qt/$DEFAULT_QT_VERSION/gcc_64" )
-  fi
-  qt_candidates+=(
-    "/opt/Qt/$DEFAULT_QT_VERSION/gcc_64"
-    "/usr/local/Qt/$DEFAULT_QT_VERSION/gcc_64"
-  )
-  for qt_candidate in "${qt_candidates[@]}"; do
-    if [[ -x "$qt_candidate/bin/qt-cmake" ]]; then
-      QT_ROOT="$qt_candidate"
-      break
-    fi
-  done
-  if [[ -z "${QT_ROOT:-}" ]]; then
-    echo "error: default Qt $DEFAULT_QT_VERSION was not found." >&2
-    echo "       install it under ~/Qt or /opt/Qt, or set QT_ROOT explicitly." >&2
-    exit 1
-  fi
+# shellcheck source-path=SCRIPTDIR
+# shellcheck source=qt-discovery.sh
+source "$ROOT_DIR/scripts/qt-discovery.sh"
+qt_search_roots=()
+if [[ -n "${HOME:-}" ]]; then
+  qt_search_roots+=( "$HOME/Qt" )
 fi
+qt_search_roots+=( "/opt/Qt" "/usr/local/Qt" )
+mdv_select_qt "$ROOT_DIR" "$DEFAULT_QT_VERSION" "gcc_64" "${qt_search_roots[@]}"
 
-if [[ ! -x "$QT_ROOT/bin/qt-cmake" ]]; then
-  echo "error: QT_ROOT does not contain bin/qt-cmake: $QT_ROOT" >&2
-  exit 1
-fi
 CMAKE_BIN="${CMAKE_BIN:-"$QT_ROOT/bin/qt-cmake"}"
 
 cmake_args=(

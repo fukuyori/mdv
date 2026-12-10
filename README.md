@@ -172,9 +172,10 @@ install a project-specific Qt under your user directory and select it with
 version through its normal package updates.
 
 The build script uses `$HOME/Qt/6.11.3/gcc_64` by default, followed by the
-same kit under `/opt/Qt` or `/usr/local/Qt`. It fails instead of silently using
-an older system Qt when none of these paths exists. Build and test a Release
-binary with:
+same kit under `/opt/Qt` or `/usr/local/Qt`. If unavailable, it searches those
+three locations for other Qt 6 versions meeting the minimum requirement,
+newest first, and reports the selected version and path. Build and test a
+Release binary with:
 
 ```sh
 BUILD_DIR=build-qt6112 \
@@ -218,7 +219,10 @@ ctest --test-dir build --output-on-failure
 ### macOS
 
 Install Qt 6.11.3 with the Qt Online Installer under `$HOME/Qt`. The release
-script selects `$HOME/Qt/6.11.3/macos` by default:
+script selects `$HOME/Qt/6.11.3/macos` by default, followed by the same kit under
+`/opt/Qt` or `/usr/local/Qt`. If unavailable, it searches those three locations
+for other Qt 6 versions meeting the minimum requirement, newest first, and
+reports the selected version and path. An explicit `QT_ROOT` takes priority:
 
 ```sh
 scripts/macos_build_release.sh
@@ -266,7 +270,9 @@ PowerShell parse check for the scripts.
 ### Windows
 
 Install Qt 6.10.3 or newer and either its MSVC or MinGW 64-bit Desktop kit.
-The script selects a kit under `C:\Qt\6.11.3` by default:
+The script selects a kit under `C:\Qt\6.11.3` by default. If unavailable, it
+tries other installed Qt 6 versions under `C:\Qt`, newest first, that meet the
+minimum version requirement. It reports the selected version and path:
 
 ```powershell
 .\scripts\build-windows.ps1

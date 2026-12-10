@@ -165,8 +165,9 @@ Qtを並行導入して`QT_ROOT`で選択します。OS管理のQtは、ディ�
 
 ビルドスクリプトは既定で`$HOME/Qt/6.11.3/gcc_64`を選択し、次に
 `/opt/Qt`、`/usr/local/Qt`下の同じキットを探します。見つからない場合は、
-古いシステムQtを黙って使わずエラーにします。Releaseビルドとテスト手順は
-次の通りです。
+これらの3か所から最低バージョンを満たす別のQt 6を新しい順に探し、選択した
+バージョンとパスを表示します。`QT_ROOT`の明示指定を優先します。
+Releaseビルドとテスト手順は次の通りです。
 
 ```sh
 BUILD_DIR=build-qt6112 \
@@ -211,6 +212,9 @@ ctest --test-dir build --output-on-failure
 
 Qt Online InstallerでQt 6.11.3を`$HOME/Qt`下へ導入します。Releaseビルド
 スクリプトは既定で`$HOME/Qt/6.11.3/macos`を選択します。
+次に`/opt/Qt`、`/usr/local/Qt`下の同じキットを探し、見つからない場合は
+これらの3か所から最低バージョンを満たす別のQt 6を新しい順に探します。
+選択したバージョンとパスを表示し、`QT_ROOT`の明示指定を優先します。
 
 ```sh
 scripts/macos_build_release.sh
@@ -259,6 +263,8 @@ PowerShell の構文チェックも行います。
 
 Qt 6.10.3以降と、MSVCまたはMinGWの64 bit Desktopキットを導入します。
 PowerShell用スクリプトは既定で`C:\Qt\6.11.3`下のキットを選択します。
+見つからない場合は、`C:\Qt`内で最低バージョンを満たす別のQt 6を新しい順に
+探します。選択したバージョンとパスを表示します。
 
 ```powershell
 .\scripts\build-windows.ps1
