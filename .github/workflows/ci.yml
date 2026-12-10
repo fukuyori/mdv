@@ -77,7 +77,7 @@ jobs:
   macos:
     name: macOS
     needs: qt-version
-    runs-on: macos-14
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
       - name: Install Qt ${{ needs.qt-version.outputs.version }}
