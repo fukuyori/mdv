@@ -108,7 +108,7 @@
 #include "translation_validation.h"
 
 #ifndef MDV_VERSION
-#define MDV_VERSION "0.7.0"
+#define MDV_VERSION "0.7.1"
 #endif
 
 // ---------------------------------------------------------------------------
@@ -1949,6 +1949,7 @@ public:
             ? "このファイルは読み込み後に別のプログラムによって変更されています。外部の変更を上書きしますか?"
             : "This file changed in another program after it was loaded. Overwrite the external changes?";
         if (key == "externalChangeTitle") return ja ? "ファイルが変更されました" : "File changed on disk";
+        if (key == "alwaysReload") return ja ? "常に更新を表示する" : "Always Reload";
         if (key == "externalChangeText") return ja
             ? "%1 は他のプログラムによって変更されました。再読み込みしますか?"
             : "%1 has been changed by another program. Reload it?";
@@ -2038,6 +2039,15 @@ public:
     int fontSize() const { return fontSize_; }
     bool editorVisible() const { return editorVisible_; }
     bool followMode() const { return followMode_; }
+    bool alwaysReloadExternalChanges() const
+    {
+        return QSettings().value("alwaysReloadExternalChanges", false).toBool();
+    }
+    void enableAlwaysReloadExternalChanges()
+    {
+        QSettings settings;
+        settings.setValue("alwaysReloadExternalChanges", true);
+    }
     void setEditorPaneVisible(bool visible, bool announce)
     {
         if (followMode_ && visible) {
@@ -4723,17 +4733,31 @@ void DocumentTab::checkForExternalChanges()
     pendingExternalChange_ = false;
     window_->activateTabForDialog(this);
 
-    const QString key = documentModified_ ? "externalChangeUnsavedText" : "externalChangeText";
-    const auto answer = QMessageBox::question(
-        window_,
-        window_->uiText("externalChangeTitle"),
-        window_->uiText(key).arg(QFileInfo(currentFile_).fileName()),
-        QMessageBox::Yes | QMessageBox::No,
-        documentModified_ ? QMessageBox::No : QMessageBox::Yes);
+    bool reload = !documentModified_ && window_->alwaysReloadExternalChanges();
+    if (!reload) {
+        const QString key = documentModified_ ? "externalChangeUnsavedText" : "externalChangeText";
+        QMessageBox dialog(QMessageBox::Question,
+            window_->uiText("externalChangeTitle"),
+            window_->uiText(key).arg(QFileInfo(currentFile_).fileName()),
+            QMessageBox::Yes | QMessageBox::No, window_);
+        QPushButton *alwaysReloadButton = nullptr;
+        if (!documentModified_) {
+            alwaysReloadButton = dialog.addButton(window_->uiText("alwaysReload"), QMessageBox::YesRole);
+        }
+        dialog.setDefaultButton(documentModified_ ? QMessageBox::No : QMessageBox::Yes);
+        dialog.setEscapeButton(QMessageBox::No);
+        dialog.exec();
+        if (alwaysReloadButton && dialog.clickedButton() == alwaysReloadButton) {
+            window_->enableAlwaysReloadExternalChanges();
+            reload = true;
+        } else {
+            reload = dialog.standardButton(dialog.clickedButton()) == QMessageBox::Yes;
+        }
+    }
 
     externalChangeCheckInProgress_ = false;
 
-    if (answer == QMessageBox::Yes) {
+    if (reload) {
         loadFile(currentFile_);
     }
 }

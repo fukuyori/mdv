@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 English | [日本語](CHANGELOG.ja.md)
 
+## [0.7.1] - 2026-12-10
+
+### Added
+
+- **Always Reload** in the external file change dialog automatically reloads
+  future changes in all tabs and persists across restarts. Tabs with unsaved
+  edits still ask for confirmation.
+
 ## [0.7.0] - 2026-10-02
 
 ### Added
