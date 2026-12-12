@@ -48,6 +48,8 @@ Viewer mode (`-v`), with the editor pane hidden:
   - Choose **Always Reload** to reload future changes without prompting in all
     tabs, including after restarting the app. Tabs with unsaved edits still
     prompt with **Yes** / **No**.
+  - Reloading preserves the editor cursor and selection, and the scroll positions
+    of the editor and preview. Positions are clamped when the document shrinks.
 - Follow mode (`-f`) automatically reloads files as they grow and keeps the
   preview pinned to the last line, with the editor pane hidden
 - Codex `rollout-*.jsonl` event logs, Claude Code session `.jsonl` files,

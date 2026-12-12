@@ -12,6 +12,7 @@
 
 #include <QAction>
 #include <QActionGroup>
+#include <QAbstractTextDocumentLayout>
 #include <QApplication>
 #include <QCheckBox>
 #include <QClipboard>
@@ -65,11 +66,13 @@
 #include <QRegularExpression>
 #include <QLockFile>
 #include <QSaveFile>
+#include <QScopedValueRollback>
 #include <QStandardPaths>
 #include <QScrollBar>
 #include <QSet>
 #include <QSettings>
 #include <QShortcut>
+#include <QSignalBlocker>
 #include <QSizePolicy>
 #include <QSpinBox>
 #include <QSplitter>
@@ -79,6 +82,7 @@
 #include <QTextBlock>
 #include <QTextCursor>
 #include <QTextDocument>
+#include <QTextLayout>
 #include <QTextStream>
 #include <QTimer>
 #include <QToolButton>
@@ -108,7 +112,7 @@
 #include "translation_validation.h"
 
 #ifndef MDV_VERSION
-#define MDV_VERSION "0.7.1"
+#define MDV_VERSION "0.7.2"
 #endif
 
 // ---------------------------------------------------------------------------
@@ -1418,7 +1422,7 @@ public:
     void cancelPendingTranslations();
 
     void updateOutline();
-    void updatePreview();
+    void updatePreview(bool preserveScroll = false);
     void setPreviewMode(const QString &mode);
     void updateTranslationModeUi();
     void applyFontsAndTheme();
@@ -1496,7 +1500,7 @@ public:
     void syncEditorToPreview(int headingCount, int segment, double t, double fraction);
 
 private:
-    bool loadFileImpl(const QString &path, bool followMode, bool quiet);
+    bool loadFileImpl(const QString &path, bool followMode, bool quiet, bool preserveView = false);
     bool loadFollowSnapshot(const QString &path, bool quiet);
     bool applyFollowBuffer(const QString &path, bool quiet);
     QString decodedFollowBuffer(bool *lossy) const;
@@ -3859,7 +3863,7 @@ void DocumentTab::updateOutline()
     }
 }
 
-void DocumentTab::updatePreview()
+void DocumentTab::updatePreview(bool preserveScroll)
 {
     if (previewMode_ != "original") {
         ensureTranslations();
@@ -3871,7 +3875,7 @@ void DocumentTab::updatePreview()
         return;
     }
     if (previewLoaded_) {
-        pushPreviewContent();
+        pushPreviewContent(preserveScroll);
     }
 }
 
@@ -4082,7 +4086,7 @@ bool DocumentTab::loadFile(const QString &path, bool followMode)
     return loadFileImpl(path, followMode, false);
 }
 
-bool DocumentTab::loadFileImpl(const QString &path, bool followMode, bool quiet)
+bool DocumentTab::loadFileImpl(const QString &path, bool followMode, bool quiet, bool preserveView)
 {
     if (followMode) {
         return loadFollowSnapshot(path, quiet);
@@ -4148,7 +4152,35 @@ bool DocumentTab::loadFileImpl(const QString &path, bool followMode, bool quiet)
     text.replace(QLatin1String("\r\n"), QLatin1String("\n"));
     text.replace(QLatin1Char('\r'), QLatin1Char('\n'));
 
-    editor_->setPlainText(text);
+    preserveView = preserveView && currentFile_ == path;
+    const int previousCursorPosition = editor_->textCursor().position();
+    const int previousCursorAnchor = editor_->textCursor().anchor();
+    const int previousTopPosition = editor_->cursorForPosition(QPoint(0, 0)).position();
+    const int previousHorizontalScroll = editor_->horizontalScrollBar()->value();
+    // A programmatic reload must not queue another preview update that would
+    // later overwrite the restored position with a default render.
+    previewUpdateTimer_->stop();
+    {
+        const QSignalBlocker editorSignals(editor_);
+        const QScopedValueRollback<bool> syncing(syncingEditorFromPreview_, true);
+        editor_->setPlainText(text);
+        if (preserveView) {
+            const int end = editor_->document()->characterCount() - 1;
+            QTextCursor cursor(editor_->document());
+            cursor.setPosition(qMin(previousCursorAnchor, end));
+            cursor.setPosition(qMin(previousCursorPosition, end), QTextCursor::KeepAnchor);
+            editor_->setTextCursor(cursor);
+            const int topPosition = qMin(previousTopPosition, end);
+            const QTextBlock topBlock = editor_->document()->findBlock(topPosition);
+            // QPlainTextEdit lays wrapped lines out lazily, so a saved scrollbar
+            // value can refer to a different line after replacing the document.
+            editor_->document()->documentLayout()->blockBoundingRect(topBlock);
+            const QTextLine topLine = topBlock.layout()->lineForTextPosition(topPosition - topBlock.position());
+            editor_->verticalScrollBar()->setValue(topBlock.firstLineNumber()
+                + (topLine.isValid() ? topLine.lineNumber() : 0));
+            editor_->horizontalScrollBar()->setValue(previousHorizontalScroll);
+        }
+    }
     currentFile_ = path;
     rememberLoadedFile(path, data);
     followMode_ = false;
@@ -4180,7 +4212,8 @@ bool DocumentTab::loadFileImpl(const QString &path, bool followMode, bool quiet)
     if (!quiet) {
         window_->addRecentFile(path);
     }
-    updatePreview();
+    updateOutline();
+    updatePreview(preserveView);
     window_->onTabStateChanged(this);
     if (!quiet) {
         window_->statusBar()->showMessage(window_->uiText("opened").arg(path), 3000);
@@ -4758,7 +4791,7 @@ void DocumentTab::checkForExternalChanges()
     externalChangeCheckInProgress_ = false;
 
     if (reload) {
-        loadFile(currentFile_);
+        loadFileImpl(currentFile_, false, false, true);
     }
 }
 

@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 English | [日本語](CHANGELOG.ja.md)
 
+## [0.7.2] - 2026-12-13
+
+### Fixed
+
+- Preserve the editor cursor and selection and the editor/preview scroll
+  positions when reloading external file changes, instead of returning to the top.
+
 ## [0.7.1] - 2026-12-10
 
 ### Added

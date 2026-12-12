@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(mdv VERSION 0.7.1 LANGUAGES C CXX)
+project(mdv VERSION 0.7.2 LANGUAGES C CXX)
 
 include(CTest)
 
@@ -168,6 +168,28 @@ if(BUILD_TESTING)
     target_link_libraries(mdv_preview_scroll_test PRIVATE Qt6::WebEngineWidgets)
     add_test(NAME mdv_preview_scroll_test COMMAND mdv_preview_scroll_test)
 
+    # Exercise real tabs and file-watcher reloads, including the delayed
+    # preview update path. The test includes main.cpp with its entry renamed
+    # and uses the application's generated meta-object definitions.
+    get_target_property(MDV_RELOAD_TEST_SOURCES mdv SOURCES)
+    list(FILTER MDV_RELOAD_TEST_SOURCES INCLUDE REGEX "\\.(cpp|qrc)$")
+    list(FILTER MDV_RELOAD_TEST_SOURCES EXCLUDE REGEX "(^|/)main\\.cpp$")
+    add_executable(mdv_document_reload_test
+        tests/document_reload_test.cpp
+        ${MDV_RELOAD_TEST_SOURCES}
+    )
+    set_target_properties(mdv_document_reload_test PROPERTIES AUTOMOC OFF)
+    set_property(SOURCE tests/document_reload_test.cpp APPEND PROPERTY
+        OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/main.cpp")
+    add_dependencies(mdv_document_reload_test mdv_autogen)
+    target_include_directories(mdv_document_reload_test PRIVATE src third_party/md4c
+        "${CMAKE_CURRENT_BINARY_DIR}/mdv_autogen/include"
+        "${CMAKE_CURRENT_BINARY_DIR}/mdv_autogen/include_$<CONFIG>")
+    target_link_libraries(mdv_document_reload_test PRIVATE
+        Qt6::Widgets Qt6::WebEngineWidgets Qt6::WebChannel Qt6::Network md4c)
+    target_compile_definitions(mdv_document_reload_test PRIVATE MDV_VERSION="${PROJECT_VERSION}")
+    add_test(NAME mdv_document_reload_test COMMAND mdv_document_reload_test)
+
     add_executable(mdv_translation_validation_test
         tests/translation_validation_test.cpp
         src/translation_validation.cpp
@@ -196,7 +218,7 @@ if(BUILD_TESTING)
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QTWEBENGINE_CHROMIUM_FLAGS=${MDV_WEBENGINE_TEST_CHROMIUM_FLAGS}"
         TIMEOUT 120
     )
-    set_tests_properties(mdv_preview_scroll_test PROPERTIES
+    set_tests_properties(mdv_preview_scroll_test mdv_document_reload_test PROPERTIES
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QTWEBENGINE_CHROMIUM_FLAGS=${MDV_WEBENGINE_TEST_CHROMIUM_FLAGS}"
         TIMEOUT 120
     )
