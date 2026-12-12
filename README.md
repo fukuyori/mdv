@@ -159,9 +159,9 @@ Qt 6.10.3 is also supported when staying on the 6.10 release series is more
 important than using the newer tested version. Qt 6.10.2 is intentionally not
 accepted because it predates required security fixes.
 
-Do not reuse a build directory that was configured with a different Qt
-installation. Select a new `BUILD_DIR`, as shown below, when changing Qt
-versions.
+For manual CMake builds and the Linux/macOS scripts, select a new `BUILD_DIR`
+when changing Qt installations. The Windows build script refreshes stale
+CMake configuration automatically in its existing build directory.
 
 ### Linux
 
@@ -283,6 +283,12 @@ dist\mdv-windows-x64\mdv.exe --version
 The Windows script builds the application and runs `windeployqt`; the deployed
 application is written to `dist\mdv-windows-x64`. Pass `-QtDir` to override
 the default kit.
+
+Keep using the default `build-windows-release` directory. The script checks
+the cached Qt and build tools against the selected environment and detects
+missing tool or SDK paths. When needed, it reports the reasons and recreates
+the CMake configuration in the same directory. Otherwise it keeps the cache
+for incremental builds. Configure, build, or deployment errors stop the script.
 
 ## Run
 

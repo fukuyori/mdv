@@ -114,6 +114,11 @@ jobs:
           # Pin the merged upstream fix until a release containing it exists.
           aqtsource: 'aqtinstall @ git+https://github.com/miurahr/aqtinstall@8c3695d4a4e1ceabf6a74dc6c79681656dc6b74b'
       - uses: ilammy/msvc-dev-cmd@v1
+      - name: Windows build script regression tests
+        shell: pwsh
+        run: |
+          ./tests/windows_build_cache_test.ps1
+          ./tests/windows_build_failure_test.ps1
       - name: Configure
         shell: pwsh
         run: |

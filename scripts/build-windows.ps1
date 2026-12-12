@@ -14,6 +14,7 @@ param(
 $ErrorActionPreference = "Stop"
 
 . (Join-Path (Split-Path -Parent $PSCommandPath) "windows-codesign.ps1")
+. (Join-Path (Split-Path -Parent $PSCommandPath) "windows-build-cache.ps1")
 
 function Resolve-RootDir {
     $scriptDir = Split-Path -Parent $PSCommandPath
@@ -281,6 +282,7 @@ $configureArgs = @(
     "-DCMAKE_BUILD_TYPE=$Config",
     "-DCMAKE_PREFIX_PATH=$qtPrefix"
 )
+$selectedTools = @{}
 if ($msvcKit) {
     $cl = Get-Command "cl.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
     if (-not $cl) {
@@ -290,11 +292,26 @@ if ($msvcKit) {
         "-DCMAKE_C_COMPILER=$($cl.Source)",
         "-DCMAKE_CXX_COMPILER=$($cl.Source)"
     )
+    $selectedTools.CMAKE_C_COMPILER = $cl.Source
+    $selectedTools.CMAKE_CXX_COMPILER = $cl.Source
+    foreach ($tool in @(@('CMAKE_LINKER', 'link.exe'), @('CMAKE_AR', 'lib.exe'),
+            @('CMAKE_RC_COMPILER', 'rc.exe'), @('CMAKE_MT', 'mt.exe'))) {
+        $command = Get-Command $tool[1] -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($command) { $selectedTools[$tool[0]] = $command.Source }
+    }
+} elseif ((Split-Path -Leaf $qtPrefix) -like "mingw*") {
+    $selectedTools.CMAKE_C_COMPILER = Join-Path $mingwBin 'gcc.exe'
+    $selectedTools.CMAKE_CXX_COMPILER = Join-Path $mingwBin 'g++.exe'
+    $configureArgs += @(
+        "-DCMAKE_C_COMPILER=$($selectedTools.CMAKE_C_COMPILER)",
+        "-DCMAKE_CXX_COMPILER=$($selectedTools.CMAKE_CXX_COMPILER)"
+    )
 }
 if ($Generator) {
     $configureArgs = @("-G", $Generator) + $configureArgs
     if ($Generator -eq "Ninja" -and $ninja) {
         $configureArgs += "-DCMAKE_MAKE_PROGRAM=$ninja"
+        $selectedTools.CMAKE_MAKE_PROGRAM = $ninja
     }
 }
 
@@ -303,6 +320,13 @@ Write-Host "  Qt:    $qtPrefix"
 Write-Host "  CMake: $cmakeBin"
 if ($Generator) {
     Write-Host "  Generator: $Generator"
+}
+$refreshReasons = @(Get-BuildCacheRefreshReasons -BuildPath $buildPath -SourcePath $rootDir `
+    -QtPrefix $qtPrefix -Generator $Generator -SelectedTools $selectedTools)
+if ($refreshReasons.Count -gt 0) {
+    Write-Host "Refreshing CMake configuration in $buildPath"
+    foreach ($reason in $refreshReasons) { Write-Host "  $reason" }
+    Reset-BuildCache -BuildPath $buildPath -SourcePath $rootDir
 }
 & $cmakeBin @configureArgs
 if ($LASTEXITCODE -ne 0) {
