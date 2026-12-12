@@ -170,6 +170,9 @@ function Import-VcVars {
     Write-Host "Importing Visual Studio environment: $VcVars"
     $cmd = "call `"$VcVars`" amd64 >nul && set"
     $lines = & cmd.exe /d /s /c $cmd
+    if ($LASTEXITCODE -ne 0) {
+        throw "Visual Studio environment setup failed with exit code $LASTEXITCODE."
+    }
     $seen = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
     foreach ($line in $lines) {
         if ($line -match "^([^=]+)=(.*)$") {
@@ -302,9 +305,15 @@ if ($Generator) {
     Write-Host "  Generator: $Generator"
 }
 & $cmakeBin @configureArgs
+if ($LASTEXITCODE -ne 0) {
+    throw "CMake configure failed with exit code $LASTEXITCODE. Build and deployment were not run."
+}
 
 Write-Host "Building mdv"
 & $cmakeBin --build $buildPath --config $Config --parallel
+if ($LASTEXITCODE -ne 0) {
+    throw "CMake build failed with exit code $LASTEXITCODE. Deployment was not run."
+}
 
 $exePath = Get-BuiltExecutable $buildPath $Config
 Write-Host "Built: $exePath"
@@ -321,6 +330,9 @@ if (-not $NoDeploy) {
 
     Write-Host "Deploying Qt runtime"
     & $windeployqt --release --compiler-runtime $deployedExe
+    if ($LASTEXITCODE -ne 0) {
+        throw "windeployqt failed with exit code $LASTEXITCODE. Deployment is incomplete."
+    }
 
     if ($signSettings) {
         Invoke-CodeSign $signSettings @($deployedExe)
